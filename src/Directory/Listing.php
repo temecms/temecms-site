@@ -97,7 +97,7 @@ final readonly class Listing
             'author_name' => mb_substr(self::text($author['name'] ?? null), 0, 255),
             'author_github' => mb_substr(self::text($author['github'] ?? null), 0, 255),
             'latest_version' => mb_substr(self::text($detail['latest'] ?? null), 0, 255),
-            'works_with' => implode(', ', self::strings($detail['works_with'] ?? null)),
+            'works_with' => self::versions($detail['works_with'] ?? null),
             'updated_on' => self::date($detail['updated'] ?? null),
             'listed_on' => self::date($detail['listed'] ?? null),
             'link_source' => self::address($links['source'] ?? null),
@@ -153,6 +153,22 @@ final readonly class Listing
     public function fingerprint(): string
     {
         return hash('sha256', json_encode(self::sorted($this->detail), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * The Teme versions it works with, oldest first, the newest of them that
+     * fit in a text field: a package open to every Teme names more each month.
+     */
+    private static function versions(mixed $versions): string
+    {
+        $kept = self::strings($versions);
+        usort($kept, version_compare(...));
+
+        while (mb_strlen(implode(', ', $kept)) > 255) {
+            array_shift($kept);
+        }
+
+        return implode(', ', $kept);
     }
 
     /**
