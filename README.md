@@ -111,7 +111,7 @@ A file over 100 KB, such as the contracts reference, stays on GitHub. When GitHu
 
 ## Load the starting content
 
-Only on a new site meant for this content. A site that already has it (temecms.com) skips this: see [Moving an existing site](#moving-an-existing-site).
+Only on a new site meant for this content: temecms.com itself, installed fresh.
 
 A plugin can't add an `artisan` command, so the content is loaded by a script inside the plugin, `seed/seed.php`, that boots Teme as `artisan` does. It makes everything through Teme's own Operations, as an administrator would from the admin, and needs nothing that isn't in Teme's production image. It is a script for the server's operator: it is not part of the plugin's code, and it doesn't run when the plugin is enabled.
 
@@ -133,57 +133,27 @@ Then, on Teme's Docker image (as with the recipe on Dokploy):
 3. Run the seed. A plugin installed from the admin lives in the extensions folder, under `current/vendor/temecms/temecms-site` (installed another way, use the plugin's own folder). Set `SEED_ADMIN_ID` to your administrator's ID:
 
    ```bash
-   SEED_ADMIN_ID=1 php /var/teme/extensions/current/vendor/temecms/temecms-site/seed/seed.php media theme content regions menus settings addresses activate
+   SEED_ADMIN_ID=1 php /var/teme/extensions/current/vendor/temecms/temecms-site/seed/seed.php all
    ```
 
-The steps run in this order, whatever order you name them in:
+`all` runs every step. Name the ones you want instead to run only those. They run in this order, whatever order you name them in:
 
 | Step | Does |
 |---|---|
-| `media` | Uploads the product pictures in `seed/media` with their alt text |
+| `media` | Uploads the pages' and posts' pictures in `seed/media` with their alt text |
 | `theme` | Makes `temecms` the site's theme (before `content`: a page picks its template from the active theme) |
-| `content` | Makes and publishes every page, post, guide, plugin and theme listing, with links between them stored as IDs, and the running Teme release where a page names it |
+| `content` | Makes and publishes the pages, the blog's posts with their category, and the default theme's listing, with links between them stored as IDs. The guides and the other listings come from the docs sync and the directory sync |
 | `regions` | Fills the theme's regions |
 | `menus` | Makes the menus and puts them in the theme's slots |
 | `settings` | Sets the site's title and tagline |
 | `addresses` | Puts the theme directory's archive at `/theme-directory/` (core serves theme assets from `/themes/`) |
 | `activate` | Makes the home page the front page and the blog page the posts page |
-| `words` | Brings an older seed's out-of-date passages up to date on a site that already holds them: see [Moving an existing site](#moving-an-existing-site). Never part of a first load |
 
 `theme`, `settings`, `addresses` and `activate` change the site's theme, title, addresses and front page, so run them only on a site meant for this content. Leave a step out to skip it. `content`, `regions` and `menus` stop at once, changing nothing, when the plugin's types and fields are missing.
 
-It is safe to run again, and it leaves what a site already has alone. What the seed made before is found and reused, never duplicated, and a second run changes nothing: it ends with "Nothing to change". It remembers what it made in `storage/app/temecms-site-seed.json` (set `SEED_STATE` to keep that file elsewhere); without that file it reads the one the theme's old seed kept, `storage/app/theme-temecms-seed.json`, and otherwise finds its pictures and items by name. Published items and regions, and menus that hold items, are left as they are, even if you have edited them since. To write the seed's version over them again, name their kind in `SEED_FORCE`, as in `SEED_FORCE=page,doc` (`region` for the regions, `menu` for the menus).
+It is safe to run again, and it leaves what a site already has alone. What the seed made before is found and reused, never duplicated, and a second run changes nothing: it ends with "Nothing to change". It remembers what it made in `storage/app/temecms-site-seed.json` (set `SEED_STATE` to keep that file elsewhere); without that file it reads the one the theme's old seed kept, `storage/app/theme-temecms-seed.json`, and otherwise finds its pictures and items by name. Published items and regions, and menus that hold items, are left as they are, even if you have edited them since. To write the seed's version over them again, name their kind in `SEED_FORCE`, as in `SEED_FORCE=page,post` (`region` for the regions, `menu` for the menus).
 
 If Teme refuses a step, the seed prints the step and the reason, such as `Refused: Publishing Hosting. …`, stops, and exits with a non-zero status. Fix the cause and run the same command again: it carries on where it stopped.
-
-## Moving an existing site
-
-temecms.com already has the types `doc`, `plugin` and `theme`, made by the TemeCMS theme's old seed (0.1.x), and all its content. Moving it to the plugin loads nothing again. Back the site up first, then:
-
-1. **Update Teme to 1.2.0.** On Dokploy, from Tools › Updates; elsewhere, update the image and deploy.
-
-   Check: Tools › Updates (or the site's status) names 1.2.0, and the public site and the admin answer as before. The menu still shows Documentation, Plugins and Themes; Plugins and Themes still appear twice, which the next step ends.
-
-2. **Install and enable temecms-site.** Under Site › Plugins, add it from its Git address, wait for the installer to finish, then enable it.
-
-   Check: the plugin is listed as enabled, with no reason given for not starting. Settings › Types shows Documentation, Plugin directory and Theme directory, marked as the plugin's. The admin's menu shows Plugin directory and Theme directory, and Plugins and Themes once each, as Teme's own screens. Open a guide, a plugin listing and a theme listing in the admin: their fields still hold their values. On the public site, `/docs/`, `/plugins/`, `/theme-directory/` and an item under each answer at the same addresses as before.
-
-3. **Update the theme to 0.2.0.** Under Site › Themes, update the TemeCMS theme from its Git address.
-
-   Check: the theme names 0.2.0 and is still the active theme. The documentation pages show a version label: the running release (1.2.0) when the theme's Documentation version label setting is empty, or what that setting says. If you set it to 0.7 once, clear it under Site › Themes. The home page, a blog post and the plugin and theme directories look as they did.
-
-4. **Bring the old words up to date.** The seed has changed since the pages were written: they still call Teme an alpha, say Version 1.0 and installing from the admin are still to come, and list guides with "Its page is not drawn yet." The `words` step rewrites those passages, and nothing else, through Teme's Operations. From the web container, as in the steps above:
-
-   ```bash
-   cd /var/www/html
-   SEED_ADMIN_ID=1 php /var/teme/extensions/current/vendor/temecms/temecms-site/seed/seed.php words
-   ```
-
-   It changes a passage only where the item still holds the older seed's text exactly. A passage someone has edited, and an item with a draft waiting, are left as they are and named, so a person's edit is never written over. It also gives the 0.7.0-alpha.1 post's byline to "The Teme team", a person with no account, only while the post credits just its owner. It lists each item it changed and each passage it left, and ends with what it changed, such as "Made or changed: words 20, bylines 1." Run again, it changes nothing: a passage already as it is now is passed over, and it ends with "Nothing to change". Each guide the docs home lists that isn't written yet now says "This guide is being written." and carries no proof mark; its page, address and place in the menus are as they were.
-
-   Check: `/faq/` answers "Can I use it now?" with Yes, `/roadmap/` lists Teme 1.2 as built and the directory as next, `/moving-from-wordpress/`, `/plugins/` and `/theme-directory/` no longer say alpha or planned for what exists, a guide such as `/docs/configuring-teme/` says "This guide is being written." and the 0.7.0-alpha.1 post is signed "The Teme team".
-
-Don't run any other step on this site. If you ever do, name only the steps you need: published items, regions and menus are left alone unless named in `SEED_FORCE`.
 
 ## Working on the plugin
 
@@ -191,14 +161,6 @@ The content is Tiptap JSON (never HTML), written in `seed/content/*.mjs` with th
 
 ```bash
 node seed/build-content.mjs        # seed/content/*.mjs -> seed/content.json
-```
-
-Where a sentence should name the Teme release the site runs, write `{{release}}`; the seed writes the running release in its place.
-
-When you rewrite a passage that a live site already holds, the `words` step must carry the rewrite to it: `seed/words.json` lists each passage as the older seed wrote it beside what the seed writes now, and it is made, after `build-content.mjs`, from the older seed's `content.json`:
-
-```bash
-node seed/build-words.mjs path/to/older/content.json   # -> seed/words.json
 ```
 
 The seed's steps are one function, `temecms_site_seed()`, in `seed/steps.php`; `seed/seed.php` boots Teme and calls it. It runs on Teme's production image, which is installed without Composer's dev packages, so it must not use Teme's testing kit (`Teme\Testing`) or anything from PHPUnit. It acts as the administrator `SEED_ADMIN_ID` the way the admin's own requests do: that user signed in, with core's `SessionElevation` over a request whose session holds a password confirmed now. Every step must be repeatable, and a second run must change nothing: look for what exists (by slug, by title, by the state file, or by the setting's current value) before writing.

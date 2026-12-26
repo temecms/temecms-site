@@ -19,16 +19,13 @@ use App\Domain\Contents\Operations\Input\PublishRevisionInput;
 use App\Domain\Contents\Operations\Input\SaveDraftInput;
 use App\Domain\Contents\Operations\PublishRevision;
 use App\Domain\Contents\Operations\SaveDraft;
-use App\Domain\People\Credits;
-use App\Domain\People\Operations\Input\SetBylinesInput;
-use App\Domain\People\Operations\SetBylines;
 use App\Domain\Fields\FieldRegistry;
 use App\Domain\Hooks\Payloads;
 use App\Domain\Media\Models\Media;
 use App\Domain\Menus\Models\Navigation;
 use App\Domain\Menus\Models\NavigationItem;
+use App\Domain\Taxonomy\Models\Term;
 use App\Domain\Types\ContentTypeRegistry;
-use App\Domain\Updates\TemeVersion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Teme\Contracts\Settings\SettingsReader;
@@ -41,7 +38,7 @@ require_once dirname(__DIR__).'/seed/steps.php';
 uses(TemeTestCase::class);
 
 /** Every step, in order. */
-const TEMECMS_SITE_ALL = ['media', 'theme', 'content', 'regions', 'menus', 'settings', 'addresses', 'activate', 'words'];
+const TEMECMS_SITE_ALL = ['media', 'theme', 'content', 'regions', 'menus', 'settings', 'addresses', 'activate'];
 
 beforeEach(function (): void {
     $this->admin = $this->person('administrator');
@@ -85,14 +82,28 @@ it('stops, writing nothing, when the plugin’s types are missing', function ():
     expect(Content::query()->count())->toBe($before);
 });
 
+it('names only pictures and items it holds, and nothing out of date', function (): void {
+    $content = temecmsSiteJson('seed/content.json');
+    $text = (string) json_encode($content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    preg_match_all('~"seed:([a-z0-9-]+)"~', $text, $pictures);
+    preg_match_all('~teme:seed/([a-z]+:[a-z0-9-]+)~', $text, $links);
+    $items = array_map(fn (array $item): string => $item['type'].':'.$item['key'], [...$content['pages'], ...$content['posts'], ...$content['themes']]);
+
+    expect(array_diff($pictures[1], array_keys($content['media'])))->toBe([])
+        ->and(array_diff($links[1], $items))->toBe([])
+        ->and(array_map(fn (string $file): string => basename($file, '.png'), glob(temecmsSiteRoot().'/seed/media/*.png')))->toEqualCanonicalizing(array_keys($content['media']));
+    unset($content['posts']); // the posts say what was true on their day
+    expect(json_encode($content, JSON_UNESCAPED_UNICODE))->not->toMatch('/alpha|Teme 1\.x|in preparation|being written|Follow the build/i');
+});
+
 it('uploads its pictures once, with their alt text, and keeps its state in storage', function (): void {
     $made = ($this->seed)(['media']);
     $state = json_decode((string) file_get_contents($this->state), true);
 
-    expect($made)->toBe(['media' => 14])
-        ->and($state['media'])->toHaveCount(14)
-        ->and(Media::query()->whereKey($state['media']['consent'])->value('alt'))->not->toBe('')
-        ->and(glob(temecmsSiteRoot().'/seed/*.json'))->toBe([temecmsSiteRoot().'/seed/content.json', temecmsSiteRoot().'/seed/words.json'])
+    expect($made)->toBe(['media' => 8])
+        ->and($state['media'])->toHaveCount(8)
+        ->and(Media::query()->whereKey($state['media']['backups'])->value('alt'))->not->toBe('')
+        ->and(glob(temecmsSiteRoot().'/seed/*.json'))->toBe([temecmsSiteRoot().'/seed/content.json'])
         ->and(($this->seed)(['media']))->toBe([]);
 });
 
@@ -103,17 +114,19 @@ it('loads the whole site, then changes nothing on a second run', function (): vo
     $made = ($this->seed)(TEMECMS_SITE_ALL);
     $state = json_decode((string) file_get_contents($this->state), true);
     $faq = Content::query()->findOrFail($state['content']['page:faq']);
-    $doc = Content::query()->where('type', 'doc')->whereNotNull('published_revision_id')->firstOrFail();
+    $post = Content::query()->where('type', 'post')->where('slug', 'whats-new-since-teme-10')->firstOrFail();
     $settings = app(SettingsReader::class);
 
-    expect($made['published'])->toBe(59)
-        ->and($made['regions'])->toBe(7)
-        ->and($made['bylines'])->toBe(1)
-        ->and(app(Credits::class)->shown([$state['content']['post:release-0-7-0-alpha-1']])[$state['content']['post:release-0-7-0-alpha-1']][0]->name)->toBe('The Teme team')
-        ->and(temecmsSiteText($faq->publishedRevision->document))->toContain('This site runs Teme '.TemeVersion::current().'.')
-        ->not->toContain('{{release}}')
-        ->not->toContain('alpha')
-        ->and($this->fetch('/docs/'.$doc->slug.'/')->status())->toBe(200)
+    expect($made['published'])->toBe(11)
+        ->and($made['regions'])->toBe(3)
+        ->and(temecmsSiteText($faq->publishedRevision->document))->toContain('Can I use it now?')
+        ->and($post->published_at->format('Y-m-d'))->toBe('2026-12-08')
+        ->and(Term::query()->whereKey($post->publishedRevision->terms)->pluck('name')->all())->toBe(['News'])
+        ->and(json_encode($post->publishedRevision->fields))->toContain($state['media']['post-since-1-0'])
+        ->and($this->fetch('/whats-new-since-teme-10/')->getContent())->toContain('Large sites in parts.')->toContain('Nineteen releases in three weeks')
+        ->and($this->fetch('/teme-cms-1-0/')->getContent())->toContain('Today Teme CMS reaches 1.0.')
+        ->and($this->fetch('/submit/')->getContent())->toContain('action="/temecms-site/submit-package"')
+        ->and($this->fetch('/')->getContent())->toContain('newsrooms, magazines and writers')
         ->and($settings->get('addresses', 'front_page_id'))->toBe($state['content']['page:home'])
         ->and(($this->seed)(TEMECMS_SITE_ALL))->toBe([]);
 })->skip(fn (): bool => temecmsSiteTheme() === null, 'needs TEMECMS_THEME, a copy of the TemeCMS theme');
@@ -170,163 +183,6 @@ it('runs as a script from the Teme install’s folder, and exits non-zero with t
     expect($elsewhere->exitCode())->toBe(1)
         ->and($elsewhere->errorOutput())->toContain("Run the seed from the Teme install's folder")
         ->and($unknown->exitCode())->toBe(1)
-        ->and($unknown->errorOutput())->toContain('Name the steps to run, from: media theme content regions menus settings addresses activate words. Unknown: types.');
+        ->and($unknown->errorOutput())->toContain('Name the steps to run, from: media theme content regions menus settings addresses activate. Unknown: types.');
 });
 
-
-/** The text of an item's published document. */
-function temecmsSiteBody(Content $item): string
-{
-    return temecmsSiteText($item->fresh()->publishedRevision->document);
-}
-
-/**
- * Puts every passage the `words` step rewrites back to the older seed's words, and the post's byline back to its
- * owner, as a site an older seed filled holds them.
- */
-function temecmsSiteAge(object $test): void
-{
-    $words = temecmsSiteJson('seed/words.json')['items'];
-    (new Acting)->as($test->admin, function () use ($words, $test): void {
-        $aid = (string) $test->admin->id;
-        foreach ($words as $w) {
-            $item = Content::query()->where('type', $w['type'])->where('slug', $w['slug'])->firstOrFail();
-            $revision = $item->publishedRevision;
-            $document = $revision->document;
-            $fields = (array) $revision->fields;
-            $keys = [];
-            foreach (app(FieldRegistry::class)->forType($w['type']) as $field) {
-                $keys[$field->handle] = $field->key;
-            }
-            foreach ($w['replace'] as $r) {
-                $now = str_replace('{{release}}', TemeVersion::current(), temecms_site_plain_text($r['new']));
-                foreach ($document['content'] as $i => $block) {
-                    if (temecms_site_plain_text($block) === $now) {
-                        $document['content'][$i] = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $r['old']]]];
-
-                        break;
-                    }
-                }
-            }
-            foreach ($w['fields'] ?? [] as $handle => [$was]) {
-                $fields[$keys[$handle]] = $was;
-            }
-            app(SaveDraft::class)->execute(new SaveDraftInput($item->id, (string) $revision->title, $document, $fields, (string) $item->working_revision_id, $aid, (array) $revision->terms));
-            $item->refresh();
-            app(PublishRevision::class)->execute(new PublishRevisionInput($item->id, (string) $item->working_revision_id, $aid));
-            if (isset($w['byline'])) {
-                app(SetBylines::class)->execute(new SetBylinesInput($aid, (string) $item->id, []));
-            }
-        }
-    }, 'Putting back the older words');
-}
-
-it('has, for every passage it rewrites, the words the seed writes now', function (): void {
-    $content = temecmsSiteJson('seed/content.json');
-    $now = [];
-    foreach (['pages', 'posts', 'docs', 'plugins', 'themes'] as $bucket) {
-        foreach ($content[$bucket] as $item) {
-            $now[$item['type'].':'.$item['slug']] = array_map('temecms_site_plain_text', $item['body']['content']);
-        }
-    }
-    foreach ($content['regions'] as $name => $body) {
-        $now['region:temecms--'.$name] = array_map('temecms_site_plain_text', $body['content']);
-    }
-    $words = temecmsSiteJson('seed/words.json')['items'];
-
-    expect($words)->not->toBeEmpty();
-    foreach ($words as $w) {
-        foreach ($w['replace'] as $r) {
-            expect($now[$w['type'].':'.$w['slug']] ?? [])->toContain(temecms_site_plain_text($r['new']))
-                ->and($now[$w['type'].':'.$w['slug']])->not->toContain($r['old']);
-        }
-    }
-});
-
-it('says nothing is out of date in the seed, and says "being written" on a guide not written yet', function (): void {
-    $content = temecmsSiteJson('seed/content.json');
-    unset($content['posts']); // the 0.7.0-alpha.1 notes are history, and say so
-    $text = json_encode($content, JSON_UNESCAPED_UNICODE);
-
-    expect($text)->not->toMatch('/alpha|0\.7|not drawn yet|Not written yet|Not yet\. Teme/i')
-        ->and($text)->toContain('This guide is being written.');
-});
-
-it('brings the older seed’s words up to date, once, and changes nothing the second time', function (): void {
-    temecmsSiteTypes($this, $this->admin);
-    $this->theme(temecmsSiteTheme())->activate();
-    ($this->seed)(array_diff(TEMECMS_SITE_ALL, ['words']));
-    $state = json_decode((string) file_get_contents($this->state), true);
-    temecmsSiteAge($this);
-    $page = static fn (string $key): Content => Content::query()->findOrFail(json_decode((string) file_get_contents(test()->state), true)['content']['page:'.$key]);
-    $stub = Content::query()->where('type', 'doc')->where('slug', 'configuring-teme')->firstOrFail();
-    $fields = app(FieldRegistry::class);
-    $proof = collect($fields->forType('doc'))->firstWhere('handle', 'proof')->key;
-
-    expect(temecmsSiteBody($page('faq')))->toContain('Teme is in alpha')
-        ->and(temecmsSiteBody($stub))->toContain('Its page is not drawn yet.')
-        ->and((string) $stub->fresh()->publishedRevision->fields[$proof])->toBe('tests');
-
-    $says = [];
-    $made = temecms_site_seed(['words'], $this->admin->id, $this->state, [], function (string $line) use (&$says): void {
-        $says[] = $line;
-    });
-
-    expect($made)->toHaveKey('words')
-        ->and($made['bylines'])->toBe(1)
-        ->and(temecmsSiteBody($page('faq')))->toContain('Yes. Teme 1.x is a stable release line')->toContain('This site runs Teme '.TemeVersion::current().'.')
-        ->not->toContain('alpha')->not->toContain('{{release}}')
-        ->and(temecmsSiteBody($page('roadmap')))->toContain('Teme 1.2')->toContain('The directory')->not->toContain('alpha')->not->toContain('Installing and listing')
-        ->and(temecmsSiteBody($page('migration')))->not->toContain('alpha')
-        ->and(temecmsSiteBody($stub))->toContain('This guide is being written.')->not->toContain('not drawn yet')
-        ->and((string) $stub->fresh()->publishedRevision->fields[$proof])->toBe('')
-        ->and(app(Credits::class)->shown([$state['content']['post:release-0-7-0-alpha-1']])[$state['content']['post:release-0-7-0-alpha-1']][0]->name)->toBe('The Teme team')
-        ->and(array_filter($says, static fn (string $line): bool => str_contains($line, 'left as')))->toBe([]);
-
-    expect(temecms_site_seed(['words'], $this->admin->id, $this->state))->toBe([])
-        ->and(($this->seed)(TEMECMS_SITE_ALL))->toBe([]);
-})->skip(fn (): bool => temecmsSiteTheme() === null, 'needs TEMECMS_THEME, a copy of the TemeCMS theme');
-
-it('leaves a passage a person edited, an item with a draft waiting and a byline someone set, and says so', function (): void {
-    temecmsSiteTypes($this, $this->admin);
-    $this->theme(temecmsSiteTheme())->activate();
-    ($this->seed)(array_diff(TEMECMS_SITE_ALL, ['words']));
-    $state = json_decode((string) file_get_contents($this->state), true);
-    temecmsSiteAge($this);
-    $aid = (string) $this->admin->id;
-    $editor = $this->person('editor');
-
-    $faq = Content::query()->findOrFail($state['content']['page:faq']);
-    $roadmap = Content::query()->findOrFail($state['content']['page:roadmap']);
-    $post = Content::query()->findOrFail($state['content']['post:release-0-7-0-alpha-1']);
-    (new Acting)->as($this->admin, function () use ($faq, $roadmap, $post, $aid, $editor): void {
-        // The first answer rewritten by a person; the rest of the FAQ is as the older seed left it.
-        $document = $faq->publishedRevision->document;
-        foreach ($document['content'] as $i => $block) {
-            if (str_starts_with(temecms_site_plain_text($block), 'Not yet. Teme is in alpha')) {
-                $document['content'][$i] = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Ours.']]];
-            }
-        }
-        app(SaveDraft::class)->execute(new SaveDraftInput($faq->id, (string) $faq->publishedRevision->title, $document, (array) $faq->publishedRevision->fields, (string) $faq->working_revision_id, $aid));
-        $faq->refresh();
-        app(PublishRevision::class)->execute(new PublishRevisionInput($faq->id, (string) $faq->working_revision_id, $aid));
-        // A draft waiting on the roadmap, not published.
-        app(SaveDraft::class)->execute(new SaveDraftInput($roadmap->id, (string) $roadmap->publishedRevision->title, $roadmap->publishedRevision->document, (array) $roadmap->publishedRevision->fields, (string) $roadmap->working_revision_id, $aid));
-        // A byline a person chose.
-        app(SetBylines::class)->execute(new SetBylinesInput($aid, (string) $post->id, ['user:'.$editor->id]));
-    }, 'Editing the site');
-
-    $says = [];
-    temecms_site_seed(['words'], $this->admin->id, $this->state, [], function (string $line) use (&$says): void {
-        $says[] = $line;
-    });
-    $said = implode("\n", $says);
-
-    expect(temecmsSiteBody($faq))->toContain('Ours.')->not->toContain('Yes. Teme 1.x is a stable release line')
-        ->toContain('A management API lets outside tools sign in')
-        ->and($said)->toContain('words page:faq: the text has changed, so "Not yet. Teme is in alpha')
-        ->and(temecmsSiteBody($roadmap))->toContain('Alpha · 0.7.0-alpha.1')
-        ->and($said)->toContain('words page:roadmap: a draft is waiting')
-        ->and(app(Credits::class)->shown([(string) $post->id])[(string) $post->id][0]->id)->toBe((string) $editor->id)
-        ->and(temecmsSiteBody($post))->toContain('The full notes are under');
-})->skip(fn (): bool => temecmsSiteTheme() === null, 'needs TEMECMS_THEME, a copy of the TemeCMS theme');

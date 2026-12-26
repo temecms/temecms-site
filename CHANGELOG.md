@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+Ready for temecms.com installed fresh.
+
+- **The starting content is today's.** Hosting, Developers, FAQ, Roadmap and Moving from WordPress say what Teme does now. The blog's two articles come with their dates, category and pictures, and there is a Submit page. `seed.php all` loads everything in one command.
+- The guides and the plugin listings are no longer in the starting content: the docs sync and the directory sync bring them.
+- The Documentation gains **the developers' guide**, from the handbook's own index. The component kit, the read API and the plugin and theme handbooks keep the addresses they had on the site.
+- The `words` step, which brought an older site's text up to date, is gone.
+
 ## 1.2.0
 
 The Documentation is Teme's own guides.

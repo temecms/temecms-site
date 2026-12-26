@@ -2,19 +2,16 @@
 
 /**
  * Loads temecms.com's starting content into a Teme install through Teme's own Operations (never raw SQL,
- * never HTML): the product pictures, pages, posts, guides, plugin and theme listings, the theme's regions,
- * its menus and the site's settings. The content types, their fields and taxonomies are not made here: the
- * temecms-site plugin brings them when it is enabled. Run from the Teme install's folder:
+ * never HTML): the pictures, pages and posts, the default theme's listing, the theme's regions, its menus
+ * and the site's settings. The guides and the other listings come from the plugin's syncs, and the content
+ * types, their fields and taxonomies from the plugin itself when it is enabled. Run from the Teme install's folder:
  *
- *   SEED_ADMIN_ID=1 php /path/to/temecms-site/seed/seed.php media theme content regions menus settings addresses activate
- *
- * A site an older seed filled takes one more step, `words`, which rewrites the passages that went out of
- * date where they still read as the older seed wrote them (see the README, "Moving an existing site").
+ *   SEED_ADMIN_ID=1 php /path/to/temecms-site/seed/seed.php all
  *
  * A plugin can't add an artisan command (Teme leaves a plugin's Laravel providers out), so this is a script
  * that boots Teme as artisan does. SEED_ADMIN_ID names the administrator the content is made as; it
- * defaults to 1. The steps run in the order above, whatever order they are named in, and need nothing
- * beyond what a production install has: no testing kit and no test framework.
+ * defaults to 1. `all` runs every step; name some of temecms_site_seed_steps() to run only those,
+ * in its order. They need nothing beyond what a production install has: no testing kit and no test framework.
  *
  * Steps are repeatable: what exists (by slug, by title, or by the state file) is reused, never duplicated,
  * and what a site already has is left as it is: a published item, region or a menu that holds items is
@@ -52,7 +49,7 @@ require_once __DIR__.'/steps.php';
 
 try {
     $made = temecms_site_seed(
-        array_values(array_slice($argv, 1)),
+        array_slice($argv, 1) === ['all'] ? temecms_site_seed_steps() : array_values(array_slice($argv, 1)),
         (int) (getenv('SEED_ADMIN_ID') ?: 1),
         getenv('SEED_STATE') ?: null,
         array_values(array_filter(explode(',', (string) getenv('SEED_FORCE')))),

@@ -4,7 +4,7 @@
     "code": "temecms-site",
     "label": "TemeCMS site",
     "description": "The content of temecms.com: the Documentation, Plugin directory, Theme directory and Showcase types with their fields, the directory's Submit form, and a script that loads the site's starting content.",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "requires": {
         "teme": "^1.9"
     },
