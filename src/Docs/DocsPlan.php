@@ -36,7 +36,7 @@ final class DocsPlan
         ['guide' => 'operators', 'group' => 'Install', 'folders' => [], 'pages' => ['docs/guides/operators/install.md', 'docs/guides/operators/configure.md', 'docs/guides/operators/database.md', 'docs/guides/operators/sizing.md']],
         ['guide' => 'operators', 'group' => 'HTTPS and platforms', 'folders' => ['docs/guides/operators/platforms/'], 'pages' => ['docs/guides/operators/proxies-and-https.md', 'docs/guides/operators/cloudflare.md', 'docs/guides/operators/platforms/dokploy.md', 'docs/guides/operators/platforms/stackstead.md', 'docs/guides/operators/platforms/coolify.md', 'docs/guides/operators/platforms/plain-vps.md', 'docs/guides/operators/platforms/one-container.md']],
         ['guide' => 'operators', 'group' => 'Keep it safe and current', 'folders' => ['docs/guides/operators/'], 'pages' => ['docs/guides/operators/backups.md', 'docs/guides/operators/updates.md', 'docs/guides/operators/restore-and-moving.md', 'docs/guides/operators/bring-a-site-from-a-backup.md', 'docs/guides/operators/troubleshooting.md', 'docs/guides/operators/migration-runbook.md', 'docs/guides/operators/extensions.md', 'docs/guides/operators/object-storage.md', 'docs/guides/operators/meaning.md', 'docs/guides/operators/management-api.md']],
-        ['guide' => 'developers', 'group' => 'Start building', 'folders' => ['docs/guides/developers/start/', 'docs/guides/developers/'], 'pages' => ['docs/guides/developers/start/plugin-or-theme.md', 'docs/guides/developers/start/first-plugin.md', 'docs/guides/developers/start/first-theme.md', 'docs/guides/developers/start/development-site.md', 'docs/guides/developers/concepts/manifest.md', 'docs/guides/developers/concepts/hooks.md', 'docs/guides/developers/concepts/operations.md', 'docs/guides/developers/start/code-standards.md', 'docs/guides/developers/testing.md', 'docs/guides/developers/rules/plugins-and-themes.md', 'docs/guides/developers/start/publishing.md', 'docs/guides/developers/for-agents.md']],
+        ['guide' => 'developers', 'group' => 'Start building', 'folders' => ['docs/guides/developers/start/', 'docs/guides/developers/'], 'pages' => ['docs/guides/developers/README.md', 'docs/guides/developers/start/plugin-or-theme.md', 'docs/guides/developers/start/plugin-handbook.md', 'docs/guides/developers/start/theme-handbook.md', 'docs/guides/developers/start/first-plugin.md', 'docs/guides/developers/start/first-theme.md', 'docs/guides/developers/start/development-site.md', 'docs/guides/developers/concepts/manifest.md', 'docs/guides/developers/concepts/hooks.md', 'docs/guides/developers/concepts/operations.md', 'docs/guides/developers/start/code-standards.md', 'docs/guides/developers/testing.md', 'docs/guides/developers/rules/plugins-and-themes.md', 'docs/guides/developers/start/publishing.md', 'docs/guides/developers/for-agents.md']],
         ['guide' => 'developers', 'group' => 'Themes', 'folders' => ['docs/guides/developers/themes/'], 'pages' => ['docs/guides/developers/themes/template-data.md', 'docs/guides/developers/themes/components.md', 'docs/guides/developers/themes/regions.md', 'docs/guides/developers/themes/blocks.md', 'docs/guides/developers/themes/tokens-and-styles.md']],
         ['guide' => 'developers', 'group' => 'Plugins', 'folders' => ['docs/guides/developers/plugins/'], 'pages' => ['docs/guides/developers/plugins/settings.md', 'docs/guides/developers/plugins/tables.md', 'docs/guides/developers/plugins/admin-area.md', 'docs/guides/developers/plugins/pages.md', 'docs/guides/developers/plugins/content-read.md', 'docs/guides/developers/plugins/content-write.md', 'docs/guides/developers/plugins/jobs.md', 'docs/guides/developers/plugins/worker-safety.md']],
         ['guide' => 'developers', 'group' => 'Outside services', 'folders' => ['docs/guides/developers/outside/'], 'pages' => []],
@@ -49,6 +49,11 @@ final class DocsPlan
      * @var array<string, string>
      */
     private const array KEPT = [
+        'docs/guides/developers/README.md' => 'the-developers-guide',
+        'docs/guides/developers/start/plugin-handbook.md' => 'the-plugin-handbook',
+        'docs/guides/developers/start/theme-handbook.md' => 'the-theme-handbook',
+        'docs/guides/developers/plugins/kit.md' => 'the-component-kit',
+        'docs/guides/developers/outside/read-api.md' => 'read-api-reference',
         'docs/guides/editors/your-account.md' => 'your-account-and-notifications',
         'docs/guides/editors/writing.md' => 'writing-formatting-images-and-cards',
         'docs/guides/editors/publishing.md' => 'saving-review-scheduling-and-publishing',
@@ -81,7 +86,7 @@ final class DocsPlan
     /**
      * The pages the docs hold, of the paths given, in the order they are
      * shown: every guide and reference, but for the folders' own indexes and
-     * what is too large for a page.
+     * what is too large for a page. The developers' index is a guide itself.
      *
      * @param  array<string, array{sha: string, size: int}>  $files  every file of the repository, by path
      *
@@ -94,7 +99,7 @@ final class DocsPlan
         $left = [];
 
         foreach ($files as $path => $file) {
-            if (preg_match('~^docs/(?:guides/(?:editors|operators|developers)|reference)/(?!examples/)(?:[a-z0-9-]+/)*[a-z0-9-]+\.md$~', $path) === 1 && $file['size'] <= MarkdownPage::MOST_BYTES) {
+            if (($path === 'docs/guides/developers/README.md' || preg_match('~^docs/(?:guides/(?:editors|operators|developers)|reference)/(?!examples/)(?:[a-z0-9-]+/)*[a-z0-9-]+\.md$~', $path) === 1) && $file['size'] <= MarkdownPage::MOST_BYTES) {
                 $left[$path] = true;
             }
         }

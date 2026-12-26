@@ -160,10 +160,13 @@ it('changes nothing when GitHub can’t be read, or lists next to no guides', fu
     expect(fn () => ($this->run)())->toThrow(RuntimeException::class, 'nothing was changed')->and($published())->toBe(22);
 });
 
-it('gives every guide its own address, puts one it doesn’t know last in its folder’s group, and leaves out what is too large', function (): void {
+it('gives every guide its own address, puts one it doesn’t know last in its folder’s group, and leaves out what is too large and the indexes, but for the developers’ own', function (): void {
     $file = ['sha' => 'x', 'size' => 10];
     $pages = DocsPlan::pages([
+        'docs/guides/developers/README.md' => $file,
+        'docs/guides/operators/README.md' => $file,
         'docs/guides/developers/concepts/hooks.md' => $file,
+        'docs/guides/developers/plugins/kit.md' => $file,
         'docs/guides/developers/plugins/hooks.md' => $file,
         'docs/guides/developers/plugins/settings.md' => $file,
         'docs/guides/developers/examples/plugins/first-plugin/notes.md' => $file,
@@ -171,6 +174,6 @@ it('gives every guide its own address, puts one it doesn’t know last in its fo
         'docs/plans/secret-plan.md' => $file,
     ]);
 
-    expect(array_column($pages, 'slug'))->toBe(['concepts-hooks', 'plugins-settings', 'plugins-hooks'])
-        ->and($pages['docs/guides/developers/plugins/hooks.md'])->toMatchArray(['guide' => 'developers', 'group' => 'Plugins', 'order' => 2]);
+    expect(array_column($pages, 'slug'))->toBe(['the-developers-guide', 'concepts-hooks', 'plugins-settings', 'the-component-kit', 'plugins-hooks'])
+        ->and($pages['docs/guides/developers/plugins/hooks.md'])->toMatchArray(['guide' => 'developers', 'group' => 'Plugins', 'order' => 3]);
 });
