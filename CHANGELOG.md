@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+The Documentation is Teme's own guides.
+
+- The Docs sync job, every six hours: a page for each guide and reference in Teme's repository at its newest release, found again by the guide's path. It fills the pages that said "This guide is being written.", at the addresses they have, and adds the guides the site didn't list. A page whose guide changed is changed, one whose guide went goes back to a draft, a page made by hand is left alone, and a run with nothing new writes nothing.
+- Links between guides lead to the site's pages, other links to the file on GitHub at that release. A guide about a screen Teme pictures at each release opens with that picture.
+- The Documentation gains the fields Edit this page, the docs' menu in four parts, and the sync's record. The TemeCMS theme draws the menu from 0.4.0.
+- Asks for one more host, `raw.githubusercontent.com`, where the guides are read.
+- Needs the plugin kit 1.9 or later.
+
 ## 1.1.1
 
 - The seed's words are up to date for Teme 1.2: the FAQ says Teme can be used now and that it has a management API and languages, the Roadmap lists Teme 1.0, 1.1 and 1.2 as built with the directory next, and the Moving from WordPress, Developers, Plugins, Themes and Docs pages and the 0.7.0-alpha.1 notes no longer call Teme an alpha or installing from the admin planned.

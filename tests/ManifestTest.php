@@ -77,7 +77,7 @@ it('gives each type the fields its templates and the seed read', function (): vo
 
     expect($fields)->toBe([
         'page' => ['kicker', 'emphasis'],
-        'doc' => ['guide', 'group', 'proof', 'order', 'soon', 'written_for'],
+        'doc' => ['guide', 'group', 'proof', 'order', 'soon', 'written_for', 'edit_url', 'docs_tree_1', 'docs_tree_2', 'docs_tree_3', 'docs_tree_4', 'docs_sync'],
         'plugin' => ['category', 'package', 'icon', 'asks', 'where_short', 'status', ...temecmsSiteListingFields()],
         'theme' => ['badge', 'meta', 'status', 'package', ...temecmsSiteListingFields()],
         'showcase' => ['site_address', 'site_kind', 'screenshot', 'theme_item', 'plugin_item_1', 'plugin_item_2', 'plugin_item_3', 'plugin_item_4', 'plugin_item_5', 'plugin_item_6', 'plugin_item_7', 'plugin_item_8', 'owner_line', 'approved'],
