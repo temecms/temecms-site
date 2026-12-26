@@ -47,6 +47,13 @@ beforeEach(function (): void {
 
     $this->context = new class((string) $this->admin->id) implements JobContext
     {
+        public function summary(string $message): void {}
+
+        public function permissions(): array
+        {
+            return [];
+        }
+
         public string $message = '';
 
         public function __construct(private string $person) {}
@@ -123,7 +130,7 @@ it('is the plugin’s hourly job, and fails without changing anything while Teme
     $manifest = temecmsSiteJson('teme-plugin.json');
     $run = $this->plugin(temecmsSiteRoot())->runJob('directory-sync');
 
-    expect($manifest['schedules'])->toBe([['job' => 'directory-sync', 'every' => 'hour']])
+    expect($manifest['schedules'])->toBe([['job' => 'directory-sync', 'every' => 'hour'], ['job' => 'docs-sync', 'every' => 'six-hours']])
         ->and($run->state)->toBe(JobRun::FAILED)
         ->and((string) $run->message)->toContain('The directory index can’t be used')
         ->and(($this->published)())->toBe(0);

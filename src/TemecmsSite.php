@@ -4,7 +4,7 @@
  * The temecms-site plugin's own class. The site's content types, fields and
  * taxonomies come from types/teme-types.json, and the Submit forms' routes,
  * the sync's job and schedule and the token setting from teme-plugin.json;
- * this class hands Teme the sync job's handler.
+ * this class hands Teme the sync jobs' handlers.
  *
  * @package TemecmsSite
  * @since   1.0.0
@@ -20,12 +20,17 @@ use Teme\Contracts\Content\ContentWriter;
 use Teme\Contracts\Content\HtmlToDocument;
 use Teme\Contracts\Directory\VerifiedDirectory;
 use Teme\Contracts\Hooks\Hooks;
+use Teme\Contracts\Http\OutboundHttp;
+use Teme\Contracts\Jobs\JobHandler;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Media\MediaWriter;
 use Teme\Contracts\Plugins\Plugin;
 use Temecms\Site\Directory\DirectorySync;
 use Temecms\Site\Directory\DirectorySyncJob;
 use Temecms\Site\Directory\ReadmeToDocument;
+use Temecms\Site\Docs\DocsSync;
+use Temecms\Site\Docs\DocsSyncJob;
+use Temecms\Site\Docs\TemeRepository;
 
 /**
  * What temecms.com does on its own, beside its theme. Teme builds it once the
@@ -42,6 +47,7 @@ final readonly class TemecmsSite implements Plugin, PluginHasJobs
         private ContentWriter $writer,
         private MediaWriter $media,
         private HtmlToDocument $documents,
+        private OutboundHttp $http,
     ) {}
 
     /**
@@ -52,19 +58,23 @@ final readonly class TemecmsSite implements Plugin, PluginHasJobs
     public function register(Hooks $hooks): void {}
 
     /**
-     * The directory sync's handler, by its job key.
+     * The two syncs' handlers, by their job keys.
      *
-     * @return array<string, DirectorySyncJob>
+     * @return array<string, JobHandler>
      *
      * @since 1.1.0
      */
     public function jobs(): array
     {
+        $markdown = new ReadmeToDocument($this->documents);
+        $teme = new TemeRepository($this->http);
+
         return [
             DirectorySyncJob::KEY => new DirectorySyncJob(
                 $this->directory,
-                new DirectorySync($this->reader, $this->writer, $this->media, new ReadmeToDocument($this->documents)),
+                new DirectorySync($this->reader, $this->writer, $this->media, $markdown),
             ),
+            DocsSyncJob::KEY => new DocsSyncJob($teme, new DocsSync($teme, $this->reader, $this->writer, $this->media, $markdown)),
         ];
     }
 }

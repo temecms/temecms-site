@@ -97,6 +97,18 @@ php artisan teme:plugins:run-due-schedules --plugin=temecms-site
 
 A schedule that has never run is due at once; after that, the command queues it again only once the hour has passed. The queue worker then runs it.
 
+## The docs sync
+
+The job **Docs sync** runs every six hours. It asks GitHub for Teme's newest release, reads `docs/guides` and `docs/reference` at that tag, and makes the Documentation match:
+
+- one published page per guide, found again by the guide's path, at the address it had before the sync when it had one;
+- its place in the menu from `src/Docs/DocsPlan.php`; a guide the plan doesn't name goes last in its folder's group, so a new guide needs no change here;
+- the Markdown converted as the directory sync converts a README, with links between guides led to the site's pages and other links to GitHub;
+- the first screen a guide names, when Teme pictures it, as the page's picture;
+- nothing written when nothing changed. A page whose guide is gone, and one that only said it was being written, go back to drafts. A page made by hand is left alone.
+
+A file over 100 KB, such as the contracts reference, stays on GitHub. When GitHub can't be read, the run fails before it changes anything. To run it at once, queue the due schedules as above.
+
 ## Load the starting content
 
 Only on a new site meant for this content. A site that already has it (temecms.com) skips this: see [Moving an existing site](#moving-an-existing-site).
