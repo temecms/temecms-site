@@ -718,7 +718,7 @@
       "content": [
        {
         "type": "text",
-        "text": "Choose Teme from a template and deploy: every setting is filled in. This site runs on it. "
+        "text": "Choose Teme from a template and deploy: every setting is filled in. "
        },
        {
         "type": "text",
@@ -765,7 +765,7 @@
       "content": [
        {
         "type": "text",
-        "text": "Add Teme from its repository; Stackstead runs the database. "
+        "text": "Add Teme from its repository; Stackstead runs the database. This site runs on it. "
        },
        {
         "type": "text",
@@ -786,7 +786,7 @@
       "content": [
        {
         "type": "text",
-        "text": "Not yet proved",
+        "text": "Run on Stackstead",
         "marks": [
          {
           "type": "italic"

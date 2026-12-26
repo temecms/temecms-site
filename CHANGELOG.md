@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- A package that works with a great many Teme versions is listed again. Its list had outgrown its field, so the directory sync left the package out. The newest that fit are kept.
+- The Hosting page says this site runs on Stackstead. A site that already has the page keeps its own words.
+
 ## 1.3.0
 
 Ready for temecms.com installed fresh.

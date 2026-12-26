@@ -214,3 +214,14 @@ it('drops a picture it can’t fetch instead of leaving it broken', function ():
         ->and($fields['icon_image'] ?? null)->toBeNull()
         ->and(json_decode($fields['screenshots'], true))->toBe([]);
 });
+
+it('lists a package that works with more Teme versions than its field holds, keeping the newest', function (): void {
+    $versions = array_map(fn (int $minor): string => '10.'.$minor, range(1, 80));
+
+    expect(($this->run)([temecmsSitePackage('temecms/teme-seo', ['works_with' => $versions])])->skipped)->toBe([]);
+
+    $kept = explode(', ', ($this->listing)('temecms/teme-seo')['draft']->fields['works_with']);
+
+    expect(array_slice($versions, -count($kept)))->toBe($kept)
+        ->and(count($kept))->toBeGreaterThan(30);
+});
